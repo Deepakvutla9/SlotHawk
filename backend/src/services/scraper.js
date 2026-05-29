@@ -26,6 +26,10 @@ export const PENNDOT_LOCATIONS = {
   'Chester': { id: 'CHESTER', address: '117 Highland Ave, Chester, PA 19013' },
   'Allentown': { id: 'ALLENTOWN', address: '2 Kline Pl, Allentown, PA 18106' },
   'Reading': { id: 'READING', address: '1 Read Blvd, Reading, PA 19612' },
+  'Pittsburgh - Bates Street': { id: 'PGH_BATES', address: '1400 Bates St, Pittsburgh, PA 15203' },
+  'Pittsburgh - Penn Hills': { id: 'PGH_PENNHILLS', address: '300 Aster St, Pittsburgh, PA 15235' },
+  'Pittsburgh - West Liberty': { id: 'PGH_WESTLIB', address: '1934 W Liberty Ave, Pittsburgh, PA 15226' },
+  'Cranberry Township': { id: 'CRANBERRY', address: '20411 Route 19, Cranberry Township, PA 16066' },
 };
 
 export const SERVICE_TYPES = {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { supabase } from '../config/supabase.js';
 import { requireAuth } from '../middleware/auth.js';
+import { checkUserById } from '../services/checker.js';
 
 const router = Router();
 
@@ -77,6 +78,13 @@ router.post('/monitoring', requireAuth, async (req, res) => {
     .single();
 
   if (error) return res.status(500).json({ error: error.message });
+
+  // Fire an immediate check in the background when monitoring is turned ON
+  // so the first available slot gets booked right away without waiting 15 min
+  if (active) {
+    checkUserById(req.user.id).catch(() => {}); // non-blocking
+  }
+
   res.json({ monitoring_active: data.monitoring_active });
 });
 

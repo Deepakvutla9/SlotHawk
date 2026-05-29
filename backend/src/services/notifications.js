@@ -1,19 +1,11 @@
-import twilio from 'twilio';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import { supabase } from '../config/supabase.js';
 import { logger } from '../config/logger.js';
 
-const twilioClient = twilio(
-  process.env.TWILIO_ACCOUNT_SID,
-  process.env.TWILIO_AUTH_TOKEN
-);
-
-const mailer = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: false,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-});
+function getResend() {
+  if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 'your-resend-api-key') return null;
+  return new Resend(process.env.RESEND_API_KEY);
+}
 
 export async function sendRebookingNotifications({ userId, userEmail, phone, oldSlot, newSlot }) {
   const daysImproved = oldSlot
@@ -24,46 +16,22 @@ export async function sendRebookingNotifications({ userId, userEmail, phone, old
     weekday: 'long', month: 'long', day: 'numeric', year: 'numeric',
   });
 
-  const [smsResult, emailResult] = await Promise.allSettled([
-    sendSMS({ phone, newSlot, shortDate, daysImproved }),
+  const emailResult = await Promise.allSettled([
     sendEmail({ to: userEmail, newSlot, oldSlot, shortDate, daysImproved }),
   ]);
 
-  await logNotification(userId, 'SMS', smsResult);
-  await logNotification(userId, 'EMAIL', emailResult);
+  await logNotification(userId, 'EMAIL', emailResult[0]);
 
   return {
-    sms: smsResult.status === 'fulfilled',
-    email: emailResult.status === 'fulfilled',
+    sms: false,
+    email: emailResult[0].status === 'fulfilled',
   };
 }
 
-async function sendSMS({ phone, newSlot, shortDate, daysImproved }) {
-  if (!phone || !process.env.TWILIO_ACCOUNT_SID) {
-    logger.warn('SMS skipped: no phone or Twilio not configured');
-    return;
-  }
-
-  const improvementNote = daysImproved ? ` (${daysImproved} days earlier!)` : '';
-  const body =
-    `✅ SlotHawk rebooked your PennDOT appointment!\n\n` +
-    `📅 ${shortDate}${improvementNote}\n` +
-    `🕐 ${formatTime(newSlot.time)}\n` +
-    `📍 ${newSlot.location}\n\n` +
-    `Log in at slothawk.app to view details.`;
-
-  await twilioClient.messages.create({
-    body,
-    from: process.env.TWILIO_PHONE_NUMBER,
-    to: phone,
-  });
-
-  logger.info('SMS sent', { phone });
-}
-
 async function sendEmail({ to, newSlot, oldSlot, shortDate, daysImproved }) {
-  if (!to || !process.env.SMTP_USER) {
-    logger.warn('Email skipped: no recipient or SMTP not configured');
+  const resend = getResend();
+  if (!to || !resend) {
+    logger.warn('Email skipped: Resend not configured');
     return;
   }
 
@@ -105,14 +73,14 @@ async function sendEmail({ to, newSlot, oldSlot, shortDate, daysImproved }) {
 </body>
 </html>`;
 
-  await mailer.sendMail({
-    from: process.env.EMAIL_FROM,
-    to,
+  await resend.emails.send({
+    from: process.env.EMAIL_FROM || 'SlotHawk <onboarding@resend.dev>',
+    to: [to],
     subject: `✅ Rebooked: PennDOT appointment moved to ${shortDate}`,
     html,
   });
 
-  logger.info('Email sent', { to });
+  logger.info('Email sent via Resend', { to });
 }
 
 async function logNotification(userId, type, result) {
